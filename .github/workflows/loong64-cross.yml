@@ -1,0 +1,60 @@
+name: LoongArch64 cross check
+
+# Fork-only check: cross-compiles the release app on an x86_64 runner to validate the
+# loong64 medium-code-model link and smoke-tests the binaries under qemu-user.
+# This workflow is not part of the upstream packaging patch; upstream CI changes go
+# through storytold/craft-common-actions.
+on:
+  push:
+    branches: [loong64-cross-ci]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: loong64-cross-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cross:
+    runs-on: ubuntu-24.04
+    container: rust:1-trixie
+    timeout-minutes: 180
+    env:
+      CARGO_TERM_COLOR: always
+      CARGO_INCREMENTAL: "0"
+      CARGO_TARGET_LOONGARCH64_UNKNOWN_LINUX_GNU_LINKER: loongarch64-linux-gnu-gcc
+      CC_loongarch64_unknown_linux_gnu: loongarch64-linux-gnu-gcc
+      CXX_loongarch64_unknown_linux_gnu: loongarch64-linux-gnu-g++
+      AR_loongarch64_unknown_linux_gnu: loongarch64-linux-gnu-ar
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install LoongArch64 cross toolchain and qemu
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            gcc-loongarch64-linux-gnu \
+            g++-loongarch64-linux-gnu \
+            libc6-dev-loong64-cross \
+            qemu-user
+          rustup target add loongarch64-unknown-linux-gnu
+      - name: Build release binaries for loong64
+        run: >-
+          cargo build --release --locked
+          -p wordcraft -p wordcraft-cli
+          --target loongarch64-unknown-linux-gnu
+      - name: Check the binaries and run them under qemu
+        shell: bash
+        run: |
+          set -euo pipefail
+          bin=target/loongarch64-unknown-linux-gnu/release
+          readelf -h "$bin/wordcraft" | grep -F 'Machine:' | grep -F 'LoongArch'
+          readelf -h "$bin/wordcraft-cli" | grep -F 'Machine:' | grep -F 'LoongArch'
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          env -i HOME="$tmp" PATH=/usr/bin:/bin \
+            qemu-loongarch64 -L /usr/loongarch64-linux-gnu "$PWD/$bin/wordcraft" --version
+          qemu-loongarch64 -L /usr/loongarch64-linux-gnu "$PWD/$bin/wordcraft-cli" --version
