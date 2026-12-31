@@ -53,8 +53,8 @@ jobs:
           bin=target/loongarch64-unknown-linux-gnu/release
           readelf -h "$bin/wordcraft" | grep -F 'Machine:' | grep -F 'LoongArch'
           readelf -h "$bin/wordcraft-cli" | grep -F 'Machine:' | grep -F 'LoongArch'
+          qemu-loongarch64 --version
           tmp=$(mktemp -d)
           trap 'rm -rf "$tmp"' EXIT
-          env -i HOME="$tmp" PATH=/usr/bin:/bin \
-            qemu-loongarch64 -L /usr/loongarch64-linux-gnu "$PWD/$bin/wordcraft" --version
+          HOME="$tmp" qemu-loongarch64 -L /usr/loongarch64-linux-gnu "$PWD/$bin/wordcraft" --version
           qemu-loongarch64 -L /usr/loongarch64-linux-gnu "$PWD/$bin/wordcraft-cli" --version
