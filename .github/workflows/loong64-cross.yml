@@ -56,5 +56,8 @@ jobs:
           qemu-loongarch64 --version
           tmp=$(mktemp -d)
           trap 'rm -rf "$tmp"' EXIT
-          HOME="$tmp" qemu-loongarch64 -L /usr/loongarch64-linux-gnu "$PWD/$bin/wordcraft" --version
+          # The GUI re-execs once with MALLOC_TRIM_THRESHOLD_ set; qemu-user cannot
+          # re-exec a foreign binary without binfmt_misc, so opt out up front.
+          MALLOC_TRIM_THRESHOLD_=131072 HOME="$tmp" \
+            qemu-loongarch64 -L /usr/loongarch64-linux-gnu "$PWD/$bin/wordcraft" --version
           qemu-loongarch64 -L /usr/loongarch64-linux-gnu "$PWD/$bin/wordcraft-cli" --version
